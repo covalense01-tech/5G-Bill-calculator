@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome Call Billing Calculator (v47 - portal safe)</title>
+<style>
+:root{--vf:#e60000;--bg:#fafafa;--bd:#e5e7eb}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#fafafa;color:#111}
+header{background:#e60000;color:#fff;padding:16px 20px}
+h1{margin:0;font-size:20px}
+main{max-width:1320px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:12px;color:#6b7280;margin-bottom:6px}
+input,select{padding:10px;border:1px solid var(--bd);border-radius:10px;background:#fff}
+input[readonly]{background:#f9fafb}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.btn{padding:10px 14px;border-radius:10px;border:1px solid #111;background:#111;color:#fff;cursor:pointer;font-weight:600}
+.btn.secondary{background:#fff;color:#111}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th,td{border:1px solid var(--bd);padding:10px 12px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+th{background:#f3f4f6;text-align:center}
+td.label{text-align:left}
+colgroup col:nth-child(1){width:64px}
+colgroup col:nth-child(2){width:220px}
+colgroup col:nth-child(3){width:74px}
+colgroup col:nth-child(4){width:110px}
+colgroup col:nth-child(5){width:120px}
+colgroup col:nth-child(6){width:110px}
+colgroup col:nth-child(7){width:110px}
+colgroup col:nth-child(8){width:110px}
+colgroup col:nth-child(9){width:160px}
+.status{font-size:12px;color:#374151;margin-left:auto}
+@media print{header,.no-print{display:none!important} body{background:#fff} .card{border:none;padding:0} table{font-size:12px}}
+</style>
+</head>
+<body>
+//<header><h1>Welcome Call Billing Calculator</h1></header>
+
+<header><h1>Fixed Billing Calculator</h1></header>
+
+<main>
+  <div class="card">
+    <div class="row">
+      <div style="flex:1;min-width:160px">
+        <label>Bill Cycle</label>
+        <select id="cycle">
+          <option value="BC-1" selected>BC-1 (calendar month)</option>
+          <option value="BC-15">BC-15 (15 → 14)</option>
+        </select>
+      </div>
+      <div style="flex:1;min-width:200px">
+        <label>Activation Date</label>
+        <input type="date" id="act">
+      </div>
+      <div style="flex:1;min-width:120px">
+        <label>MRC (QR)</label>
+        <input type="number" id="mrc" min="0" step="0.01" value="350">
+      </div>
+      <div style="flex:1;min-width:160px">
+        <label>Free Start</label>
+        <input type="date" id="freeStart">
+      </div>
+      <div style="flex:1;min-width:160px">
+        <label>Free Months</label>
+        <select id="freeMonths">
+          <option value="0">0</option>
+          <option value="1">1</option>
+          <option value="2" selected>2</option>
+          <option value="3">3</option>
+        </select>
+      </div>
+      <div style="flex:1;min-width:160px">
+        <label>Free End (auto)</label>
+        <input type="date" id="freeEnd" readonly>
+      </div>
+      <div style="flex:1;min-width:160px">
+        <label>Promo %</label>
+        <select id="pct">
+          <option value="0.00">0%</option>
+          <option value="0.1457" selected>14.57%</option>
+          <option value="0.1714">17.14%</option>
+          <option value="0.20">20%</option>
+          <option value="0.30">30%</option>
+          <option value="0.50">50%</option>
+        </select>
+      </div>
+      <div style="flex:1;min-width:150px">
+        <label>Promo Months</label>
+        <input type="number" id="pctMonths" min="0" step="1" value="10">
+      </div>
+      <div style="flex:1;min-width:200px">
+        <label>Promo Offset after Free End (days)</label>
+        <input type="number" id="promoOffset" min="0" step="1" value="2">
+      </div>
+      <div style="flex:1;min-width:200px">
+        <label>Override Promo Start? (optional)</label>
+        <input type="date" id="pctStart">
+      </div>
+      <div style="flex:1;min-width:160px">
+        <label>Add-on Monthly (QR)</label>
+        <input type="number" id="addon" min="0" step="0.01" value="0">
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="go">Recalculate</button>
+      <button class="btn secondary no-print" id="printBtn">Print / Save PDF</button>
+      <div class="status" id="status"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="font-weight:700;margin-bottom:6px">Schedule (13 months)</div>
+    <div style="overflow:auto">
+      <table id="grid">
+        <tr>
+          <th>Month</th>
+          <th class="label">Bill Period</th>
+          <th>Days</th>
+          <th>MRC (gross)</th>
+          <th>Free applied</th>
+          <th>Free Disc</th>
+          <th>Promo days</th>
+          <th>Promo %</th>
+          <th>Promo Disc</th>
+          <th>Add-on charges</th>
+          <th>GigaHome plan charge</th>
+        </tr>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script>
+// (All your same helper functions unchanged)
+function iso(d){return new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())).toISOString().slice(0,10);}
+function toDate(s){var p=s.split('-');return new Date(Date.UTC(parseInt(p[0],10),parseInt(p[1],10)-1,parseInt(p[2],10)));}
+function addDays(d,n){return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+n));}
+function eom(d){return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0));}
+function daysInMonth(d){return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();}
+function addMonths(d,m){var x=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()));var o=x.getUTCDate();x.setUTCMonth(x.getUTCMonth()+m);if(x.getUTCDate()<o)x.setUTCDate(0);return x;}
+function diffInc(a,b){return Math.floor((b-a)/86400000)+1;}
+function overlap(a1,a2,b1,b2){var s=a1>b1?a1:b1;var e=a2<b2?a2:b2;return(e<s)?0:diffInc(s,e);}
+var BC15_DENOMS=[31,28,31,30,31,30,31,31,30,31,30,31];
+function bc15Denom(s15){return BC15_DENOMS[s15.getUTCMonth()];}
+function cyclesBC15(act){var arr=[];var dispStart=(act.getUTCDate()>=15)?new Date(Date.UTC(act.getUTCFullYear(),act.getUTCMonth(),15)):new Date(Date.UTC(act.getUTCFullYear(),act.getUTCMonth()-1,15));for(var i=0;i<13;i++){var s=new Date(Date.UTC(dispStart.getUTCFullYear(),dispStart.getUTCMonth()+i,15));var e=new Date(Date.UTC(s.getUTCFullYear(),s.getUTCMonth()+1,14));var calcStart=(i===0)?act:s;arr.push({dispStart:s,dispEnd:e,calcStart:calcStart,calcEnd:e,denom:bc15Denom(s)});}return arr;}
+function cyclesBC1(act){var arr=[];var s=new Date(act);var e=eom(s);arr.push({dispStart:s,dispEnd:e,calcStart:act,calcEnd:e,denom:daysInMonth(s)});for(var i=1;i<13;i++){s=addDays(e,1);e=eom(s);arr.push({dispStart:s,dispEnd:e,calcStart:s,calcEnd:e,denom:daysInMonth(s)});}return arr;}
+function autoFreeEnd(){var fs=document.getElementById('freeStart').value;var fm=parseFloat(document.getElementById('freeMonths').value);if(!fs)return;var d=toDate(fs);var end=addDays(addMonths(d,fm),-1);document.getElementById('freeEnd').value=iso(end);}
+
+function recalc(){
+  var billCycle=document.getElementById('cycle').value;
+  var actStr=document.getElementById('act').value;
+  if(!actStr){document.getElementById('status').textContent='Pick Activation Date';return;}
+  var act=toDate(actStr);
+  var MRC=parseFloat(document.getElementById('mrc').value);
+  var addOn=parseFloat(document.getElementById('addon').value);
+  var freeStartStr=document.getElementById('freeStart').value;
+  var freeEndStr=document.getElementById('freeEnd').value;
+  var pctRate=parseFloat(document.getElementById('pct').value);
+  var pctMonths=parseFloat(document.getElementById('pctMonths').value);
+  var pctStartStr=document.getElementById('pctStart').value;
+  var promoOffset=parseFloat(document.getElementById('promoOffset').value)||2;
+  if(!freeStartStr||!freeEndStr){document.getElementById('status').textContent='Set Free Start & Months';return;}
+  var freeFrom=toDate(freeStartStr);
+  var freeTo=toDate(freeEndStr);
+  var defaultPromoFrom=addDays(freeTo,promoOffset);
+  var promoFrom=pctStartStr?toDate(pctStartStr):defaultPromoFrom;
+  var promoTo=(pctMonths>0)?addDays(addMonths(promoFrom,pctMonths),-1):addDays(promoFrom,-1);
+  var denomFirstBC1=daysInMonth(act);
+  var cycles=(billCycle==='BC-15')?cyclesBC15(act):cyclesBC1(act);
+  var table=document.getElementById('grid');
+  while(table.rows.length>1){table.deleteRow(1);}
+  for(var i=0;i<cycles.length;i++){
+    var c=cycles[i];
+    var days=diffInc(c.calcStart,c.calcEnd);
+    var freeApplied=overlap(c.calcStart,c.calcEnd,freeFrom,freeTo);
+    var promoUsed=overlap(c.calcStart,c.calcEnd,promoFrom,promoTo);
+    var gross=(billCycle==='BC-15')?((i===0)?(MRC*(days/c.denom)):MRC):((i===0)?(MRC*(days/denomFirstBC1)):MRC);
+    var freeDisc=0;
+    if(freeApplied>0){if(freeApplied===days){freeDisc=gross;}else{var denomDisc=(billCycle==='BC-15')?c.denom:days;freeDisc=gross*(freeApplied/denomDisc);}}
+    var denomDisc=(billCycle==='BC-15')?c.denom:days;
+    var promoDiscRaw=(pctRate>0&&promoUsed>0)?(gross*(promoUsed/denomDisc)*pctRate):0;
+    var promoDisc=Math.ceil(promoDiscRaw);
+    var addonCharge=(addOn>0)?((i===0)?(addOn*(days/((billCycle==='BC-15')?c.denom:denomFirstBC1))):addOn):0;
+    var planNet=Math.max(0,gross-freeDisc-promoDisc);
+    var tr=document.createElement('tr');
+    var cells=[(i+1).toString(),iso(c.dispStart)+' to '+iso(c.dispEnd),days,gross,freeApplied,freeDisc,promoUsed,(pctRate*100).toFixed(2)+'%',promoDisc,addonCharge,planNet];
+    for(var idx=0;idx<cells.length;idx++){var v=cells[idx];var td=document.createElement('td');if(idx===1)td.className='label';if(typeof v==='number'){td.textContent=v.toFixed((idx===2||idx===4)?0:2);}else{td.textContent=v;}tr.appendChild(td);}
+    table.appendChild(tr);
+  }
+  var promoStartShown=iso(pctStartStr?toDate(pctStartStr):addDays(toDate(freeEndStr),promoOffset));
+  document.getElementById('status').textContent='MRC QR '+MRC.toFixed(2)+' • Free '+freeStartStr+' → '+freeEndStr+' • Promo starts '+promoStartShown+' • Promo '+(pctRate*100).toFixed(2)+'% × '+pctMonths+'m • '+billCycle;
+}
+
+window.onload=function(){
+  var today=new Date();var todayIso=iso(today);
+  document.getElementById('act').value=todayIso;
+  document.getElementById('freeStart').value=todayIso;
+  document.getElementById('freeMonths').value='2';
+  document.getElementById('promoOffset').value='2';
+  autoFreeEnd();recalc();
+
+  // old-style direct event property assignments (no addEventListener, no inline)
+  document.getElementById('cycle').onchange=recalc;
+  document.getElementById('act').onchange=recalc;
+  document.getElementById('mrc').onchange=recalc;
+  document.getElementById('freeStart').onchange=function(){autoFreeEnd();recalc();};
+  document.getElementById('freeMonths').onchange=function(){autoFreeEnd();recalc();};
+  document.getElementById('pct').onchange=recalc;
+  document.getElementById('pctMonths').onchange=recalc;
+  document.getElementById('promoOffset').onchange=function(){autoFreeEnd();recalc();};
+  document.getElementById('pctStart').onchange=recalc;
+  document.getElementById('addon').onchange=recalc;
+  document.getElementById('go').onclick=recalc;
+  document.getElementById('printBtn').onclick=function(){window.print();};
+};
+</script>
+</body>
+</html>
